@@ -65,17 +65,16 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.ads.AdMobBannerBar
-import com.example.ai.FirebaseInitializationGuard
 import com.example.ai.configureAppCheck
 import com.example.data.ExportFormat
 import com.example.data.GeneratorAspectRatio
 import com.example.data.GeneratorStyle
 import com.example.data.ShareTarget
+import com.example.firebase.FirebaseManager
 import com.example.firebase.StudioCloudRepository
 import com.example.firebase.attemptAutoSignIn
 import com.example.firebase.authStateFlow
 import com.example.firebase.onGoogleSignInClicked
-import com.example.firebase.safeFirebaseAuth
 import com.example.firebase.signOutFromGoogle
 import com.example.ui.components.ExportShareBottomSheet
 import com.example.ui.components.PrivacyConsentDialog
@@ -197,13 +196,13 @@ fun AiPhotoStudioApp(
     var activeMicTarget by remember { mutableStateOf<ActiveMicTarget?>(null) }
     var pendingMicTarget by remember { mutableStateOf<ActiveMicTarget?>(null) }
 
-    val isFirebaseReady = remember { FirebaseInitializationGuard.ensureInitialized(context) != null }
+    val isFirebaseReady = remember { FirebaseManager.isFirebaseInitialized(context) }
     val firebaseStatusText = if (isFirebaseReady) {
         "Firebase Ready • Auth, Firestore & AI Logic Active"
     } else {
-        FirebaseInitializationGuard.lastInitError ?: "Firebase not initialized"
+        FirebaseManager.lastError ?: "Firebase not initialized"
     }
-    val firebaseAuth = remember(isFirebaseReady) { safeFirebaseAuth(context) }
+    val firebaseAuth = remember(isFirebaseReady) { FirebaseManager.getAuthOrNull(context) }
     val currentUser by (firebaseAuth?.authStateFlow() ?: flowOf(null))
         .collectAsStateWithLifecycle(initialValue = firebaseAuth?.currentUser)
     val credentialManager = remember(context) { CredentialManager.create(context) }
@@ -218,8 +217,7 @@ fun AiPhotoStudioApp(
                         val app = checkNotNull(
                             this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY]
                         )
-                        val db = StudioCloudRepository.createConfiguredFirestore(app)
-                        CloudSyncViewModel(StudioCloudRepository(db), user.uid)
+                        CloudSyncViewModel(StudioCloudRepository(app), user.uid)
                     }
                 }
             )

@@ -3,12 +3,8 @@ package com.example.firebase
 import android.content.Context
 import android.util.Log
 import androidx.annotation.Keep
-import com.example.R
-import com.example.ai.FirebaseInitializationGuard
-import com.google.firebase.Firebase
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.auth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
@@ -43,7 +39,7 @@ fun handleFirestoreError(exception: Throwable, operationType: OperationType, pat
         ?: causes.firstOrNull { it !is CancellationException }
         ?: exception
 
-    val currentUser = runCatching { Firebase.auth.currentUser }.getOrNull()
+    val currentUser = FirebaseManager.getAuthOrNull()?.currentUser
 
     val providerInfoList = currentUser?.providerData?.map { provider ->
         JSONObject().apply {
@@ -98,10 +94,11 @@ data class SavedStudioPrompt(
 
 class StudioCloudRepository(
     private val db: FirebaseFirestore,
-    private val auth: FirebaseAuth = Firebase.auth
+    private val auth: FirebaseAuth = FirebaseManager.auth
 ) {
     constructor(context: Context) : this(
-        createConfiguredFirestore(context.applicationContext)
+        db = createConfiguredFirestore(context.applicationContext),
+        auth = FirebaseManager.also { it.requireInitialized(context.applicationContext) }.auth
     )
 
     private fun requireUserId(): String {
@@ -273,10 +270,8 @@ class StudioCloudRepository(
 
     companion object {
         fun createConfiguredFirestore(context: Context): FirebaseFirestore {
-            val appContext = context.applicationContext
-            FirebaseInitializationGuard.requireInitialized(appContext)
-            val databaseId = appContext.getString(R.string.firestore_database_id)
-            return FirebaseFirestore.getInstance(databaseId)
+            FirebaseManager.requireInitialized(context.applicationContext)
+            return FirebaseManager.firestore
         }
     }
 }

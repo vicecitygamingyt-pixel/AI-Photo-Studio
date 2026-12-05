@@ -93,11 +93,11 @@ object FirebaseInitializationGuard {
 
 fun configureAppCheck(context: Context, intent: Intent?) {
     try {
-        val firebaseApp = FirebaseInitializationGuard.ensureInitialized(context)
-        if (firebaseApp == null) {
+        if (!com.example.firebase.FirebaseManager.isFirebaseInitialized(context)) {
             Log.e(TAG, "Skipping App Check installation because FirebaseApp failed to initialize.")
             return
         }
+        val firebaseApp = com.example.firebase.FirebaseManager.requireInitialized(context)
 
         if (BuildConfig.DEBUG) {
             val debugToken = intent?.getStringExtra(DEBUG_TOKEN_EXTRA)

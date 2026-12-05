@@ -6,8 +6,11 @@ import com.example.data.GeneratorAspectRatio
 import com.example.data.GeneratorStyle
 import com.example.data.ManualAdjustments
 import com.example.data.StudioSamplePhotos
+import com.example.firebase.FirebaseManager
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -33,5 +36,18 @@ class ExampleUnitTest {
     @Test
     fun `application id matches configured firebase android package`() {
         assertEquals("com.aistudio.photostudio.xkqmwz", BuildConfig.APPLICATION_ID)
+    }
+
+    @Test
+    fun `firebase manager verification rejects uninitialized access`() {
+        assertFalse(FirebaseManager.isFirebaseInitialized(null))
+        assertNull(FirebaseManager.getAuthOrNull(null))
+        assertNull(FirebaseManager.getFirestoreOrNull(null))
+        assertThrows(IllegalStateException::class.java) {
+            FirebaseManager.auth
+        }
+        assertThrows(IllegalStateException::class.java) {
+            FirebaseManager.firestore
+        }
     }
 }

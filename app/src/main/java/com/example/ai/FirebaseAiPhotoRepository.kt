@@ -57,7 +57,7 @@ class FirebaseAiPhotoRepository(context: Context) {
     private val appContext = context.applicationContext
 
     private fun ensureAiReady() {
-        FirebaseInitializationGuard.requireInitialized(appContext)
+        com.example.firebase.FirebaseManager.requireInitialized(appContext)
     }
 
     private val analysisSchema = Schema.obj(

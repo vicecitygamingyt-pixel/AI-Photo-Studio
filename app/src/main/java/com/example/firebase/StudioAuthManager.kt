@@ -9,16 +9,13 @@ import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import com.example.R
-import com.example.ai.FirebaseInitializationGuard
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.Companion.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
-import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
-import com.google.firebase.auth.auth
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
@@ -40,13 +37,11 @@ internal fun FirebaseAuth.authStateFlow(): Flow<FirebaseUser?> = callbackFlow {
 }
 
 fun safeCurrentFirebaseUser(context: Context): FirebaseUser? {
-    if (FirebaseInitializationGuard.ensureInitialized(context) == null) return null
-    return runCatching { Firebase.auth.currentUser }.getOrNull()
+    return FirebaseManager.getAuthOrNull(context)?.currentUser
 }
 
 fun safeFirebaseAuth(context: Context): FirebaseAuth? {
-    if (FirebaseInitializationGuard.ensureInitialized(context) == null) return null
-    return runCatching { Firebase.auth }.getOrNull()
+    return FirebaseManager.getAuthOrNull(context)
 }
 
 fun attemptAutoSignIn(
@@ -106,7 +101,7 @@ fun onGoogleSignInClicked(
 ) {
     val auth = safeFirebaseAuth(context) ?: run {
         onAuthError(
-            FirebaseInitializationGuard.lastInitError
+            FirebaseManager.lastError
                 ?: "Firebase is not initialized. Verify google-services.json."
         )
         return
