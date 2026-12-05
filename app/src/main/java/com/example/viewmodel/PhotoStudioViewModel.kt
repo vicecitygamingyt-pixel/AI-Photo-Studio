@@ -55,7 +55,7 @@ sealed interface StudioUiEvent {
 class PhotoStudioViewModel(application: Application) : AndroidViewModel(application) {
 
     private val appContext = application.applicationContext
-    private val aiRepository = FirebaseAiPhotoRepository()
+    private val aiRepository = FirebaseAiPhotoRepository(appContext)
     private val prefsRepository = StudioPreferencesRepository(appContext)
     val adManager = StudioAdManager(appContext)
     private val voiceSpeaker = StudioVoiceSpeaker(appContext)

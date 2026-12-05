@@ -29,4 +29,9 @@ class ExampleUnitTest {
         assertEquals("jpg", ExportFormat.JPG.extension)
         assertEquals(2, StudioSamplePhotos.size)
     }
+
+    @Test
+    fun `application id matches configured firebase android package`() {
+        assertEquals("com.aistudio.photostudio.xkqmwz", BuildConfig.APPLICATION_ID)
+    }
 }

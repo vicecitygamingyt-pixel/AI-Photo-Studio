@@ -1,5 +1,6 @@
 package com.example.ai
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.util.Log
 import com.example.data.AiPhotoAnalysis
@@ -51,7 +52,13 @@ private val TRANSIENT_SERVER_ERROR_PHRASES = listOf(
     "deadline exceeded"
 )
 
-class FirebaseAiPhotoRepository {
+class FirebaseAiPhotoRepository(context: Context) {
+
+    private val appContext = context.applicationContext
+
+    private fun ensureAiReady() {
+        FirebaseInitializationGuard.requireInitialized(appContext)
+    }
 
     private val analysisSchema = Schema.obj(
         properties = mapOf(
@@ -185,6 +192,7 @@ class FirebaseAiPhotoRepository {
     }
 
     suspend fun analyzePhotoForRecommendations(bitmap: Bitmap): AiPhotoAnalysis {
+        ensureAiReady()
         val scaled = scaleBitmapForUpload(bitmap, maxDim = 1024)
         val prompt = content {
             image(scaled)
@@ -217,6 +225,7 @@ class FirebaseAiPhotoRepository {
     }
 
     suspend fun enhancePrompt(rawIdea: String, style: GeneratorStyle): String {
+        ensureAiReady()
         val instruction = """
             Rewrite and enrich the following image generation idea into a vivid, cohesive single-paragraph prompt
             matching the '${style.label}' style (${style.promptDirective}).
@@ -244,6 +253,7 @@ class FirebaseAiPhotoRepository {
         attachedPhoto: Bitmap?,
         onDelta: (String) -> Unit
     ): String {
+        ensureAiReady()
         val sysInstruction = content { text(role.systemInstruction) }
         val primary = Firebase.ai.generativeModel(
             modelName = "gemini-4-hydrogen",
@@ -292,6 +302,7 @@ class FirebaseAiPhotoRepository {
         mimeType: String,
         onDelta: (String) -> Unit = {}
     ): String {
+        ensureAiReady()
         val audioContent = content {
             inlineData(audioBytes, mimeType)
             text(
@@ -321,6 +332,7 @@ class FirebaseAiPhotoRepository {
         mimeType: String,
         targetLanguage: TranslationLanguage
     ): Pair<String, String> {
+        ensureAiReady()
         val translateSchema = Schema.obj(
             properties = mapOf(
                 "sourceTranscript" to Schema.string(description = "Verbatim transcript in the original spoken language"),
@@ -371,6 +383,7 @@ class FirebaseAiPhotoRepository {
     }
 
     suspend fun scoreAndCategorizePhoto(bitmap: Bitmap): PhotoScorecard {
+        ensureAiReady()
         val scaled = scaleBitmapForUpload(bitmap, maxDim = 960)
         val scorecardSchema = Schema.obj(
             properties = mapOf(
@@ -429,6 +442,7 @@ class FirebaseAiPhotoRepository {
         instruction: String,
         useProModel: Boolean = false
     ): Bitmap {
+        ensureAiReady()
         val scaled = scaleBitmapForUpload(sourceBitmap, maxDim = 1280)
         val model = if (useProModel) proImageEditModel else standardImageEditModel
         val response = withTimeout(IMAGE_TIMEOUT_MS) {
@@ -451,6 +465,7 @@ class FirebaseAiPhotoRepository {
         backgroundBitmap: Bitmap,
         useProModel: Boolean = false
     ): Bitmap {
+        ensureAiReady()
         val scaledSubject = scaleBitmapForUpload(subjectBitmap, maxDim = 1024)
         val scaledBg = scaleBitmapForUpload(backgroundBitmap, maxDim = 1024)
         val model = if (useProModel) proImageEditModel else standardImageEditModel
@@ -480,6 +495,7 @@ class FirebaseAiPhotoRepository {
         aspectRatio: GeneratorAspectRatio,
         useProModel: Boolean = false
     ): Bitmap {
+        ensureAiReady()
         val model = createGenerationModel(aspectRatio = aspectRatio, useProModel = useProModel)
         val fullPrompt = "$prompt. Style: ${style.promptDirective}."
         val response = withTimeout(IMAGE_TIMEOUT_MS) {

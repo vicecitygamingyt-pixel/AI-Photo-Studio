@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.AutoFixHigh
+import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ErrorOutline
@@ -84,6 +85,7 @@ fun AiGeneratorScreen(
     onPromptChange: (String) -> Unit,
     onEnhancePrompt: () -> Unit,
     onToggleVoicePrompt: () -> Unit,
+    onSavePromptToCloud: (() -> Unit)? = null,
     onSelectStyle: (GeneratorStyle) -> Unit,
     onSelectRatio: (GeneratorAspectRatio) -> Unit,
     onToggleProQuality: (Boolean) -> Unit,
@@ -204,6 +206,35 @@ fun AiGeneratorScreen(
                                         style = MaterialTheme.typography.labelMedium,
                                         color = TextPrimary
                                     )
+                                }
+                            }
+
+                            if (onSavePromptToCloud != null && prompt.isNotBlank()) {
+                                Surface(
+                                    shape = RoundedCornerShape(99.dp),
+                                    color = StudioSurfaceElevated,
+                                    border = BorderStroke(1.dp, StudioBorder),
+                                    modifier = Modifier
+                                        .clickable { onSavePromptToCloud() }
+                                        .testTag("save_prompt_cloud_button")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.BookmarkAdd,
+                                            contentDescription = "Save prompt to Cloud",
+                                            tint = ElectricCyan,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = "Save",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = ElectricCyan
+                                        )
+                                    }
                                 }
                             }
                         }

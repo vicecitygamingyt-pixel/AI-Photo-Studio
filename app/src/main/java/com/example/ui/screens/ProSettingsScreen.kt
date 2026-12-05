@@ -21,13 +21,20 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.CloudSync
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Login
+import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.PrivacyTip
 import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -45,10 +52,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.StudioPreferences
+import com.example.firebase.SavedStudioPrompt
+import com.example.firebase.UserStudioProfile
 import com.example.ui.components.AnimatedOutlinedStudioButton
+import com.example.ui.theme.CoralError
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.LuminousViolet
@@ -60,11 +71,26 @@ import com.example.ui.theme.StudioSurface
 import com.example.ui.theme.StudioSurfaceElevated
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
+import com.example.viewmodel.CloudUiState
 
 @Composable
 fun ProSettingsScreen(
     preferences: StudioPreferences,
     isRewardedLoading: Boolean,
+    isFirebaseInitialized: Boolean,
+    firebaseStatusText: String,
+    isSignedIn: Boolean,
+    signedInDisplayName: String?,
+    signedInEmail: String?,
+    isAuthLoading: Boolean,
+    isCloudSyncing: Boolean,
+    cloudProfileState: CloudUiState<UserStudioProfile?>?,
+    savedPromptsState: CloudUiState<List<SavedStudioPrompt>>?,
+    onGoogleSignIn: () -> Unit,
+    onSignOut: () -> Unit,
+    onSyncToCloud: () -> Unit,
+    onApplyCloudPrompt: (SavedStudioPrompt) -> Unit,
+    onDeleteCloudPrompt: (String) -> Unit,
     onWatchRewardedAd: () -> Unit,
     onActivatePlan: (String) -> Unit,
     onRestoreFree: () -> Unit,
@@ -154,6 +180,26 @@ fun ProSettingsScreen(
                         )
                     }
                 }
+            }
+
+            // Firebase Auth & Cloud Firestore Sync Card
+            item {
+                CloudAccountSyncCard(
+                    isFirebaseInitialized = isFirebaseInitialized,
+                    firebaseStatusText = firebaseStatusText,
+                    isSignedIn = isSignedIn,
+                    signedInDisplayName = signedInDisplayName,
+                    signedInEmail = signedInEmail,
+                    isAuthLoading = isAuthLoading,
+                    isCloudSyncing = isCloudSyncing,
+                    cloudProfileState = cloudProfileState,
+                    savedPromptsState = savedPromptsState,
+                    onGoogleSignIn = onGoogleSignIn,
+                    onSignOut = onSignOut,
+                    onSyncToCloud = onSyncToCloud,
+                    onApplyCloudPrompt = onApplyCloudPrompt,
+                    onDeleteCloudPrompt = onDeleteCloudPrompt
+                )
             }
 
             // Subscription Tiers
@@ -304,6 +350,226 @@ private fun PlanTierCard(
             }
             if (isActive) {
                 Icon(Icons.Filled.CheckCircle, contentDescription = "Active plan", tint = ProGold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CloudAccountSyncCard(
+    isFirebaseInitialized: Boolean,
+    firebaseStatusText: String,
+    isSignedIn: Boolean,
+    signedInDisplayName: String?,
+    signedInEmail: String?,
+    isAuthLoading: Boolean,
+    isCloudSyncing: Boolean,
+    cloudProfileState: CloudUiState<UserStudioProfile?>?,
+    savedPromptsState: CloudUiState<List<SavedStudioPrompt>>?,
+    onGoogleSignIn: () -> Unit,
+    onSignOut: () -> Unit,
+    onSyncToCloud: () -> Unit,
+    onApplyCloudPrompt: (SavedStudioPrompt) -> Unit,
+    onDeleteCloudPrompt: (String) -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = StudioSurfaceElevated,
+        border = BorderStroke(
+            1.dp,
+            if (isSignedIn) ElectricCyan.copy(alpha = 0.55f) else StudioBorder
+        ),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = if (isSignedIn) Icons.Filled.CloudDone else Icons.Filled.CloudSync,
+                    contentDescription = null,
+                    tint = if (isFirebaseInitialized) ElectricCyan else CoralError
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Cloud Sync & Google Account",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = TextPrimary
+                    )
+                    Text(
+                        text = firebaseStatusText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (isFirebaseInitialized) EmeraldSuccess else CoralError
+                    )
+                }
+            }
+
+            if (!isSignedIn) {
+                Text(
+                    text = "Sign in with Google to back up your Studio preferences and saved AI prompts to Cloud Firestore.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary
+                )
+                Button(
+                    onClick = onGoogleSignIn,
+                    enabled = !isAuthLoading && isFirebaseInitialized,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = ElectricCyan,
+                        contentColor = StudioObsidian
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("google_sign_in_button")
+                ) {
+                    if (isAuthLoading) {
+                        CircularProgressIndicator(
+                            color = StudioObsidian,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    } else {
+                        Icon(Icons.Filled.Login, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Sign in with Google", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            } else {
+                Text(
+                    text = listOfNotNull(signedInDisplayName?.takeIf { it.isNotBlank() }, signedInEmail?.takeIf { it.isNotBlank() })
+                        .joinToString(" • ")
+                        .ifBlank { "Signed in with Google" },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextPrimary
+                )
+
+                when (cloudProfileState) {
+                    is CloudUiState.Loading -> Text(
+                        text = "Loading cloud studio profile…",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary
+                    )
+                    is CloudUiState.Error -> Text(
+                        text = cloudProfileState.message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = CoralError
+                    )
+                    is CloudUiState.Success -> {
+                        val profile = cloudProfileState.data
+                        Text(
+                            text = if (profile != null) {
+                                "Cloud Backup Active • Plan: ${profile.proPlanName}"
+                            } else {
+                                "Ready to create your Cloud Firestore studio profile."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = EmeraldSuccess
+                        )
+                    }
+                    null -> Unit
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = onSyncToCloud,
+                        enabled = !isCloudSyncing,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = LuminousViolet,
+                            contentColor = TextPrimary
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("sync_cloud_profile_button")
+                    ) {
+                        if (isCloudSyncing) {
+                            CircularProgressIndicator(
+                                color = TextPrimary,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        } else {
+                            Icon(Icons.Filled.CloudSync, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Sync Now", style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+
+                    OutlinedButton(
+                        onClick = onSignOut,
+                        border = BorderStroke(1.dp, StudioBorder),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.testTag("google_sign_out_button")
+                    ) {
+                        Icon(Icons.Filled.Logout, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Sign Out", color = TextSecondary)
+                    }
+                }
+
+                when (savedPromptsState) {
+                    is CloudUiState.Success -> {
+                        val prompts = savedPromptsState.data
+                        if (prompts.isNotEmpty()) {
+                            Text(
+                                text = "Saved Cloud AI Prompts (${prompts.size})",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = ElectricCyan
+                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                prompts.take(4).forEach { saved ->
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = StudioSurface,
+                                        border = BorderStroke(1.dp, StudioBorder),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable { onApplyCloudPrompt(saved) }
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = saved.promptText,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = TextPrimary,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    text = "${saved.styleName} • Tap to load in AI Create",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = TextSecondary
+                                                )
+                                            }
+                                            IconButton(onClick = { onDeleteCloudPrompt(saved.id) }) {
+                                                Icon(
+                                                    imageVector = Icons.Filled.DeleteOutline,
+                                                    contentDescription = "Delete saved prompt",
+                                                    tint = TextSecondary,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    is CloudUiState.Error -> Text(
+                        text = savedPromptsState.message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = CoralError
+                    )
+                    else -> Unit
+                }
             }
         }
     }

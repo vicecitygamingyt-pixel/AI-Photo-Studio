@@ -52,17 +52,31 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
+import androidx.compose.runtime.key
+import androidx.credentials.CredentialManager
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.ads.AdMobBannerBar
+import com.example.ai.FirebaseInitializationGuard
 import com.example.ai.configureAppCheck
 import com.example.data.ExportFormat
+import com.example.data.GeneratorAspectRatio
+import com.example.data.GeneratorStyle
 import com.example.data.ShareTarget
+import com.example.firebase.StudioCloudRepository
+import com.example.firebase.attemptAutoSignIn
+import com.example.firebase.authStateFlow
+import com.example.firebase.onGoogleSignInClicked
+import com.example.firebase.safeFirebaseAuth
+import com.example.firebase.signOutFromGoogle
 import com.example.ui.components.ExportShareBottomSheet
 import com.example.ui.components.PrivacyConsentDialog
 import com.example.ui.components.ProUpgradeBottomSheet
@@ -81,8 +95,10 @@ import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.utils.BitmapStudioEngine
 import com.example.utils.StudioAudioRecorder
+import com.example.viewmodel.CloudSyncViewModel
 import com.example.viewmodel.PhotoStudioViewModel
 import com.example.viewmodel.StudioUiEvent
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
 private enum class StudioRoute(
@@ -180,6 +196,53 @@ fun AiPhotoStudioApp(
     val audioRecorder = remember(context) { StudioAudioRecorder(context) }
     var activeMicTarget by remember { mutableStateOf<ActiveMicTarget?>(null) }
     var pendingMicTarget by remember { mutableStateOf<ActiveMicTarget?>(null) }
+
+    val isFirebaseReady = remember { FirebaseInitializationGuard.ensureInitialized(context) != null }
+    val firebaseStatusText = if (isFirebaseReady) {
+        "Firebase Ready • Auth, Firestore & AI Logic Active"
+    } else {
+        FirebaseInitializationGuard.lastInitError ?: "Firebase not initialized"
+    }
+    val firebaseAuth = remember(isFirebaseReady) { safeFirebaseAuth(context) }
+    val currentUser by (firebaseAuth?.authStateFlow() ?: flowOf(null))
+        .collectAsStateWithLifecycle(initialValue = firebaseAuth?.currentUser)
+    val credentialManager = remember(context) { CredentialManager.create(context) }
+    var isAuthLoading by remember { mutableStateOf(false) }
+
+    val cloudSyncViewModel: CloudSyncViewModel? = currentUser?.let { user ->
+        key(user.uid) {
+            viewModel<CloudSyncViewModel>(
+                key = user.uid,
+                factory = viewModelFactory {
+                    initializer {
+                        val app = checkNotNull(
+                            this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY]
+                        )
+                        val db = StudioCloudRepository.createConfiguredFirestore(app)
+                        CloudSyncViewModel(StudioCloudRepository(db), user.uid)
+                    }
+                }
+            )
+        }
+    }
+    val cloudProfileState by (cloudSyncViewModel?.profileState ?: flowOf(null))
+        .collectAsStateWithLifecycle(initialValue = null)
+    val savedPromptsState by (cloudSyncViewModel?.savedPromptsState ?: flowOf(null))
+        .collectAsStateWithLifecycle(initialValue = null)
+    val isCloudSyncing by (cloudSyncViewModel?.isSyncing ?: flowOf(false))
+        .collectAsStateWithLifecycle(initialValue = false)
+
+    LaunchedEffect(firebaseAuth) {
+        if (firebaseAuth != null) {
+            attemptAutoSignIn(
+                context = context,
+                credentialManager = credentialManager,
+                scope = scope,
+                onAuthSuccess = {},
+                onUnauthenticated = {}
+            )
+        }
+    }
 
     DisposableEffect(audioRecorder) {
         onDispose {
@@ -482,6 +545,17 @@ fun AiPhotoStudioApp(
                         onPromptChange = viewModel::setGeneratorPrompt,
                         onEnhancePrompt = viewModel::enhanceGeneratorPrompt,
                         onToggleVoicePrompt = { toggleMic(ActiveMicTarget.GENERATOR_PROMPT) },
+                        onSavePromptToCloud = cloudSyncViewModel?.let { cloudVm ->
+                            {
+                                cloudVm.savePromptToCloud(
+                                    promptText = generatorPrompt,
+                                    styleName = generatorStyle.name,
+                                    aspectRatio = generatorRatio.name
+                                ) { msg ->
+                                    scope.launch { snackbarHostState.showSnackbar(msg) }
+                                }
+                            }
+                        },
                         onSelectStyle = viewModel::setGeneratorStyle,
                         onSelectRatio = viewModel::setGeneratorRatio,
                         onToggleProQuality = viewModel::setUseProGenerator,
@@ -539,9 +613,76 @@ fun AiPhotoStudioApp(
                 }
 
                 composable(StudioRoute.PRO.route) {
+                    val user = currentUser
                     ProSettingsScreen(
                         preferences = preferences,
                         isRewardedLoading = isRewardedLoading,
+                        isFirebaseInitialized = isFirebaseReady,
+                        firebaseStatusText = firebaseStatusText,
+                        isSignedIn = user != null,
+                        signedInDisplayName = user?.displayName,
+                        signedInEmail = user?.email,
+                        isAuthLoading = isAuthLoading,
+                        isCloudSyncing = isCloudSyncing,
+                        cloudProfileState = cloudProfileState,
+                        savedPromptsState = savedPromptsState,
+                        onGoogleSignIn = {
+                            isAuthLoading = true
+                            onGoogleSignInClicked(
+                                context = activity ?: context,
+                                credentialManager = credentialManager,
+                                scope = scope,
+                                onAuthSuccess = {
+                                    isAuthLoading = false
+                                    scope.launch {
+                                        snackbarHostState.showSnackbar("Signed in with Google!")
+                                    }
+                                },
+                                onAuthError = { msg ->
+                                    isAuthLoading = false
+                                    scope.launch {
+                                        snackbarHostState.showSnackbar(msg)
+                                    }
+                                },
+                                onAuthCancelled = {
+                                    isAuthLoading = false
+                                }
+                            )
+                        },
+                        onSignOut = {
+                            signOutFromGoogle(
+                                context = context,
+                                credentialManager = credentialManager,
+                                scope = scope,
+                                onSignOutComplete = {
+                                    scope.launch {
+                                        snackbarHostState.showSnackbar("Signed out of Google account.")
+                                    }
+                                }
+                            )
+                        },
+                        onSyncToCloud = {
+                            cloudSyncViewModel?.syncPreferences(
+                                displayName = user?.displayName ?: "Studio Creator",
+                                proPlanName = preferences.proPlanName,
+                                ecoMemoryMode = preferences.ecoMemoryMode
+                            ) { msg ->
+                                scope.launch { snackbarHostState.showSnackbar(msg) }
+                            }
+                        },
+                        onApplyCloudPrompt = { saved ->
+                            viewModel.setGeneratorPrompt(saved.promptText)
+                            val matchedStyle = GeneratorStyle.entries.firstOrNull { it.name == saved.styleName }
+                            if (matchedStyle != null) viewModel.setGeneratorStyle(matchedStyle)
+                            val matchedRatio = GeneratorAspectRatio.entries.firstOrNull { it.name == saved.aspectRatio }
+                            if (matchedRatio != null) viewModel.setGeneratorRatio(matchedRatio)
+                            navigateTo(StudioRoute.CREATE)
+                        },
+                        onDeleteCloudPrompt = { promptId ->
+                            cloudSyncViewModel?.deletePromptFromCloud(promptId) { msg ->
+                                scope.launch { snackbarHostState.showSnackbar(msg) }
+                            }
+                        },
                         onWatchRewardedAd = { viewModel.watchRewardedAdForCredits(activity) },
                         onActivatePlan = viewModel::activateProPlan,
                         onRestoreFree = viewModel::restoreFreePlan,

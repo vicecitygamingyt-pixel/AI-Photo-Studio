@@ -1,0 +1,100 @@
+{
+  "entities": {
+    "UserStudioProfile": {
+      "title": "UserStudioProfile",
+      "description": "Synced AI Photo Studio profile and device preferences for an authenticated user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the profile owner."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name shown in the Studio account card."
+        },
+        "proPlanName": {
+          "type": "string",
+          "description": "Current Studio tier label."
+        },
+        "ecoMemoryMode": {
+          "type": "boolean",
+          "description": "Whether 1080p Eco Memory preview mode is enabled."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "proPlanName",
+        "ecoMemoryMode",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavedStudioPrompt": {
+      "title": "SavedStudioPrompt",
+      "description": "An AI art generation prompt and style preset saved to a user's cloud collection.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the prompt owner."
+        },
+        "promptText": {
+          "type": "string",
+          "description": "Saved prompt text for AI image generation."
+        },
+        "styleName": {
+          "type": "string",
+          "description": "Selected GeneratorStyle name."
+        },
+        "aspectRatio": {
+          "type": "string",
+          "description": "Selected GeneratorAspectRatio name."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the prompt was saved (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the prompt was last modified (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "promptText",
+        "styleName",
+        "aspectRatio",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserStudioProfile"
+      },
+      "description": "Per-user AI Photo Studio preferences and profile document."
+    },
+    "/users/{userId}/saved_prompts/{promptId}": {
+      "schema": {
+        "$ref": "#/entities/SavedStudioPrompt"
+      },
+      "description": "User-owned saved AI generator prompts and style presets."
+    }
+  }
+}
