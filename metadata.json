@@ -1,0 +1,6 @@
+{
+  "name": "AI Photo Studio",
+  "description": "Modern AI-powered photo editor, enhancer, background studio, portrait retoucher, and generative art creator.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

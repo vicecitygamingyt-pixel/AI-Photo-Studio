@@ -1,0 +1,54 @@
+<resources>
+    <string name="app_name">AI Photo Studio</string>
+
+    <!-- Google AdMob Production IDs (provided by developer) -->
+    <string name="admob_app_id" translatable="false">ca-app-pub-7644689535423011~5592368215</string>
+    <string name="admob_interstitial_id" translatable="false">ca-app-pub-7644689535423011/4789201247</string>
+
+    <!-- Google AdMob Official Test IDs for Banner & Rewarded (replace once created in AdMob console) -->
+    <string name="admob_banner_id" translatable="false">ca-app-pub-3940256099942544/6300978111</string>
+    <string name="admob_rewarded_id" translatable="false">ca-app-pub-3940256099942544/5224354917</string>
+
+    <!-- Navigation -->
+    <string name="nav_studio">Studio</string>
+    <string name="nav_editor">Editor</string>
+    <string name="nav_create">AI Create</string>
+    <string name="nav_ai_hub">AI Hub</string>
+    <string name="nav_pro">Pro</string>
+
+    <!-- Studio Home -->
+    <string name="studio_tagline">Neural Darkroom &amp; Generative Canvas</string>
+    <string name="studio_hero_title">Transform Any Photo With Studio AI</string>
+    <string name="studio_hero_subtitle">Enhance clarity, swap scenes, sculpt portrait light, or synthesize new art.</string>
+    <string name="action_pick_gallery">Pick From Gallery</string>
+    <string name="action_take_photo">Take Photo</string>
+    <string name="action_ai_generator">AI Generator</string>
+    <string name="section_quick_tools">AI Studio Suites</string>
+    <string name="section_sample_photos">Try With Sample Photos</string>
+    <string name="sample_portrait_label">Urban Portrait</string>
+    <string name="sample_landscape_label">Alpine Dusk</string>
+
+    <!-- Editor -->
+    <string name="editor_empty_title">No Photo Loaded</string>
+    <string name="editor_empty_subtitle">Choose a photo from your gallery, snap one with the camera, or try a sample below.</string>
+    <string name="action_compare">Compare</string>
+    <string name="action_undo">Undo</string>
+    <string name="action_reset">Reset</string>
+    <string name="action_export">Export</string>
+    <string name="label_before">BEFORE</string>
+    <string name="label_after">AFTER</string>
+
+    <!-- Error & Status Messages -->
+    <string name="error_camera_permission">Camera permission is needed to take a photo. You can still pick photos from your gallery.</string>
+    <string name="error_mic_permission">Microphone permission is needed to record voice audio.</string>
+    <string name="error_ai_timeout">AI processing timed out. Please check your connection and try again.</string>
+    <string name="error_ai_generic">AI service is temporarily unavailable. Please try again.</string>
+    <string name="status_saving_hd">Saving HD image…</string>
+    <string name="status_saved_gallery">Saved to Pictures/AI Photo Studio</string>
+
+    <!-- Privacy & Consent -->
+    <string name="privacy_dialog_title">Privacy &amp; AI Processing Consent</string>
+    <string name="privacy_policy_body">AI Photo Studio processes your photos securely through Firebase AI Logic with App Check attestation. No personal photos are sold or used for third-party profiling. Local edits (crop, lighting, filters, stickers) run 100% on your device. AdMob banners and optional rewarded ads support free daily AI studio tools. You can update consent anytime in Pro &amp; Settings.</string>
+    <string name="action_accept_continue">Accept &amp; Enter Studio</string>
+    <string name="action_essential_only">Essential Mode (Non-Personalized Ads)</string>
+</resources>

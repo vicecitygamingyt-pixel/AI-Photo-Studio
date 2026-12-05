@@ -1,0 +1,32 @@
+package com.example
+
+import com.example.data.ColorFilterPreset
+import com.example.data.ExportFormat
+import com.example.data.GeneratorAspectRatio
+import com.example.data.GeneratorStyle
+import com.example.data.ManualAdjustments
+import com.example.data.StudioSamplePhotos
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ExampleUnitTest {
+    @Test
+    fun `manual adjustments default flag behaves accurately`() {
+        val defaults = ManualAdjustments()
+        assertTrue(defaults.isDefault)
+
+        val modified = defaults.copy(filterPreset = ColorFilterPreset.VIVID)
+        assertFalse(modified.isDefault)
+    }
+
+    @Test
+    fun `generator styles and ratios cover expected options`() {
+        assertEquals(8, GeneratorStyle.entries.size)
+        assertEquals(5, GeneratorAspectRatio.entries.size)
+        assertEquals("png", ExportFormat.PNG.extension)
+        assertEquals("jpg", ExportFormat.JPG.extension)
+        assertEquals(2, StudioSamplePhotos.size)
+    }
+}
